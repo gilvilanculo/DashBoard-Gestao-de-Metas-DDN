@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Monitor EDM — Projectos & Actividades</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root{
+      --bg:#0b1320;            /* fundo escuro elegante */
+      --panel:#121b2b;         /* cartões */
+      --panel-2:#0f1828;       /* navbar/aside */
+      --text:#e8eef9;
+      --muted:#9fb2cf;
+      --primary:#1976D2;       /* azul (Concluído) */
+      --success:#2E7D32;       /* verde (Concluído alternativo) */
+      --warn:#F9A825;          /* amarelo (Em andamento) */
+      --danger:#D32F2F;        /* vermelho (Atrasado) */
+      --idle:#9E9E9E;          /* cinzento (Não iniciado) */
+      --accent:#5b9bff;        /* detalhes */
+      --border:#25324a;
+      --shadow: 0 8px 20px rgba(0,0,0,.35);
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background:linear-gradient(180deg,#0b1320 0%,#0b1320 30%,#0e1626 100%);
+      color:var(--text); font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;
+    }
+    header{
+      position:sticky; top:0; z-index:10; backdrop-filter: blur(8px);
+      background: rgba(15,24,40,.75); border-bottom:1px solid var(--border);
+    }
+    .nav{display:flex; align-items:center; gap:12px; padding:14px 18px;}
+    .brand{display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:.2px}
+    .brand .dot{width:10px; height:10px; background:var(--accent); border-radius:50%; box-shadow:0 0 16px var(--accent)}
+    .nav input,.nav select{background:#0b1526; color:var(--text); border:1px solid var(--border); padding:10px 12px; border-radius:10px; outline:0}
+    .nav .spacer{flex:1}
+    .btn{background:#1a2a45; color:var(--text); border:1px solid var(--border); padding:10px 14px; border-radius:10px; cursor:pointer}
+    .btn.primary{background: linear-gradient(180deg,#1f63e1,#184fb6); border-color:#14439a}
+    .btn.ghost{background:transparent}
+
+    .layout{display:grid; grid-template-columns:260px 1fr; gap:18px; padding:18px;}
+    aside{background:var(--panel-2); border:1px solid var(--border); border-radius:var(--radius); padding:14px; height:calc(100vh - 84px); position:sticky; top:72px; overflow:auto}
+    main{min-width:0}
+
+    .section{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow);}
+    .section h2{margin:0; padding:16px 16px 0 16px; font-size:18px}
+    .grid{display:grid; gap:18px}
+    .kpis{display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; padding:16px}
+    .kpi{padding:16px; background:linear-gradient(180deg,#13213a,#0f1a2f); border:1px solid var(--border); border-radius:14px}
+    .kpi .label{color:var(--muted); font-size:12px}
+    .kpi .value{font-size:26px; font-weight:700}
+
+    .board{display:grid; grid-template-columns:1.2fr .8fr; gap:18px; padding:16px}
+
+    .card{background:linear-gradient(180deg,#111b2f,#0f182b); border:1px solid var(--border); border-radius:14px; padding:16px}
+    .chart-wrap{padding:10px}
+
+    table{width:100%; border-collapse:separate; border-spacing:0 8px}
+    thead th{font-size:12px; color:var(--muted); font-weight:600; text-align:left; padding:0 10px}
+    tbody tr{background:#0f182a; border:1px solid var(--border)}
+    tbody tr td{padding:12px 10px; border-top:1px solid var(--border); border-bottom:1px solid var(--border)}
+    tbody tr td:first-child{border-left:1px solid var(--border); border-top-left-radius:10px; border-bottom-left-radius:10px}
+    tbody tr td:last-child{border-right:1px solid var(--border); border-top-right-radius:10px; border-bottom-right-radius:10px}
+
+    .badge{display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; font-weight:700; font-size:12px; color:#fff}
+    .b-atrasado{background:var(--danger)}
+    .b-andamento{background:var(--warn); color:#1b1b1b}
+    .b-concluido{background:var(--primary)}
+    .b-nao{background:var(--idle)}
+
+    .roles{display:grid; gap:12px}
+    .roles .role{display:flex; align-items:center; justify-content:space-between; padding:10px; background:#0e1728; border:1px solid var(--border); border-radius:10px}
+
+    .toolbar{display:flex; gap:10px; padding:12px 16px; border-top:1px solid var(--border)}
+
+    .status-dot{width:8px; height:8px; border-radius:50%}
+
+    .muted{color:var(--muted)}
+    .right{justify-content:flex-end}
+    .flex{display:flex; gap:12px; align-items:center}
+    .hidden{display:none !important}
+
+    .modal{position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; padding:20px}
+    .modal .box{background:#0f1828; border:1px solid var(--border); color:var(--text); border-radius:16px; min-width:320px; max-width:720px; width:100%; box-shadow:var(--shadow)}
+    .box header{display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--border)}
+    .box .content{padding:16px}
+    .field{display:grid; gap:6px; margin-bottom:12px}
+    .field input,.field select,.field textarea{background:#0b1526; color:var(--text); border:1px solid var(--border); padding:10px 12px; border-radius:10px}
+
+    .pill{padding:4px 8px; border:1px solid var(--border); border-radius:999px; font-size:12px; color:var(--muted)}
+    .footer{padding:14px 16px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:10px}
+
+    .legend{display:flex; gap:10px; flex-wrap:wrap; padding:0 16px 16px}
+    .legend span{display:inline-flex; align-items:center; gap:8px; font-size:12px; color:var(--muted)}
+    .legend .sw{width:10px; height:10px; border-radius:3px}
+
+    .notice{font-size:12px; color:var(--muted); padding:0 16px 12px}
+
+    @media (max-width: 1080px){
+      .layout{grid-template-columns:1fr}
+      aside{position:relative; height:auto}
+      .board{grid-template-columns:1fr}
+      .kpis{grid-template-columns:repeat(2,1fr)}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <div class="brand"><span class="dot"></span> Monitor EDM</div>
+      <input id="q" placeholder="Pesquisar actividade, projecto, responsável..." />
+      <select id="f-estado">
+        <option value="">Todos os estados</option>
+        <option value="nao_iniciado">Não iniciado</option>
+        <option value="em_andamento">Em andamento</option>
+        <option value="atrasado">Atrasado</option>
+        <option value="concluido">Concluído</option>
+      </select>
+      <select id="f-unidade"><option value="">Todas as unidades</option></select>
+      <select id="f-resp"><option value="">Todos os responsáveis</option></select>
+      <div class="spacer"></div>
+      <select id="role"></select>
+      <button id="btn-export" class="btn ghost">Exportar CSV</button>
+      <button id="btn-new" class="btn primary">Nova Actividade</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div class="section">
+        <h2>Perfis & permissões</h2>
+        <div class="roles" id="roles-list" style="padding:12px 16px 4px"></div>
+        <div class="toolbar right">
+          <span class="pill" id="conn">• offline</span>
+          <span class="pill" id="ts">—</span>
+        </div>
+      </div>
+      <div class="section" style="margin-top:18px">
+        <h2>Cadastro de Funcionário</h2>
+        <div class="card">
+          <div class="field"><label>Nome</label><input id="f-nome"/></div>
+          <div class="field"><label>E-mail institucional</label><input id="f-email"/></div>
+          <div class="field"><label>Unidade</label><input id="f-un"/></div>
+          <div class="field"><label>Perfil</label>
+            <select id="f-perfil"></select>
+          </div>
+          <div class="flex right"><button class="btn" id="add-user">Adicionar</button></div>
+        </div>
+      </div>
+    </aside>
+
+    <main>
+      <section class="section">
+        <h2>Dashboard</h2>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--danger)"></span>Atrasado</span>
+          <span><span class="sw" style="background:var(--warn)"></span>Em andamento</span>
+          <span><span class="sw" style="background:var(--primary)"></span>Concluído</span>
+          <span><span class="sw" style="background:var(--idle)"></span>Não iniciado</span>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><div class="label">Projectos</div><div class="value" id="kpi-proj">0</div></div>
+          <div class="kpi"><div class="label">Abertas</div><div class="value" id="kpi-open">0</div></div>
+          <div class="kpi"><div class="label">Atrasadas</div><div class="value" id="kpi-late">0</div></div>
+          <div class="kpi"><div class="label">Concluídas</div><div class="value" id="kpi-done">0</div></div>
+        </div>
+        <div class="board">
+          <div class="card">
+            <div class="chart-wrap"><canvas id="chartEstados" height="120"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="chart-wrap"><canvas id="chartPrazo" height="120"></canvas></div>
+          </div>
+        </div>
+        <div class="notice">Dados locais em memória. Integração em tempo real via WebSocket/SSE pode substituir o simulador configurado no script.</div>
+      </section>
+
+      <section class="section" style="margin-top:18px">
+        <h2 style="padding-bottom:8px">Actividades</h2>
+        <div class="toolbar">
+          <button id="btn-edit" class="btn">Editar seleccionado</button>
+          <button id="btn-finish" class="btn">Marcar concluído</button>
+          <button id="btn-delete" class="btn">Eliminar</button>
+        </div>
+        <div style="padding:0 16px 16px">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Actividade</th>
+                <th>Projecto</th>
+                <th>Responsável</th>
+                <th>Unidade</th>
+                <th>Estado</th>
+                <th>Início</th>
+                <th>Prazo</th>
+                <th>%</th>
+                <th>Última actualização</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: Nova/Editar Actividade -->
+  <div class="modal" id="modal-act">
+    <div class="box">
+      <header>
+        <strong id="m-title">Nova Actividade</strong>
+        <button class="btn ghost" onclick="closeModal('modal-act')">Fechar</button>
+      </header>
+      <div class="content">
+        <div class="field"><label>Título</label><input id="m-titulo"></div>
+        <div class="field"><label>Projecto</label><input id="m-projeto" placeholder="PRJ-XXX ou nome"></div>
+        <div class="field"><label>Responsável</label><select id="m-resp"></select></div>
+        <div class="field"><label>Unidade</label><input id="m-unidade"></div>
+        <div class="field"><label>Estado</label>
+          <select id="m-estado">
+            <option value="nao_iniciado">Não iniciado</option>
+            <option value="em_andamento" selected>Em andamento</option>
+            <option value="concluido">Concluído</option>
+          </select>
+        </div>
+        <div class="field"><label>Data de início</label><input type="date" id="m-inicio"></div>
+        <div class="field"><label>Prazo</label><input type="date" id="m-prazo"></div>
+        <div class="field"><label>Progresso (%)</label><input type="number" id="m-prog" min="0" max="100" value="0"></div>
+        <div class="field"><label>Descrição</label><textarea id="m-desc" rows="4"></textarea></div>
+      </div>
+      <div class="footer">
+        <button class="btn ghost" onclick="closeModal('modal-act')">Cancelar</button>
+        <button class="btn primary" id="m-save">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== Modelo de permissões (RBAC) ======
+    const ROLES = {
+      Admin: { criar:true, editar:true, concluir:true, eliminar:true, ver:true },
+      Aprovador: { criar:false, editar:true, concluir:true, eliminar:false, ver:true },
+      Editor: { criar:true, editar:true, concluir:false, eliminar:false, ver:true },
+      Cadastrador: { criar:true, editar:false, concluir:false, eliminar:false, ver:true },
+      Visualizador: { criar:false, editar:false, concluir:false, eliminar:false, ver:true }
+    };
+
+    // ====== Dados (mock) ======
+    const state = {
+      colaboradores:[
+        {id:1,nome:"Ana Jorge", email:"ana@edm.co.mz", unidade:"Desenv. Negócios", perfil:"Editor"},
+        {id:2,nome:"Bruno Chissano", email:"bruno@edm.co.mz", unidade:"Planeamento", perfil:"Aprovador"},
+        {id:3,nome:"Célia Machava", email:"celia@edm.co.mz", unidade:"Financeiro", perfil:"Visualizador"},
+        {id:4,nome:"Daniel Mboa", email:"daniel@edm.co.mz", unidade:"Desenv. Negócios", perfil:"Cadastrador"},
+        {id:5,nome:"Elisa Zandamela", email:"elisa@edm.co.mz", unidade:"Procurement", perfil:"Admin"}
+      ],
+      actividades:[],
+      selected:null,
+      roleActual:"Editor"
+    };
+
+    // semente de actividades
+    const today = new Date();
+    function d(y,m,d){ return new Date(y,m-1,d).toISOString().substring(0,10) }
+    state.actividades = [
+      {id:101,titulo:"Parecer técnico — Metoro PV", projeto:"PRJ-METORO-PV", responsavel:1, unidade:"Desenv. Negócios", estado:"em_andamento", inicio:d(2025,9,1), prazo:d(2025,10,10), prog:70, updated: new Date().toISOString()},
+      {id:102,titulo:"Plano de actividades — GET FiT", projeto:"PRJ-GETFIT", responsavel:2, unidade:"Planeamento", estado:"nao_iniciado", inicio:d(2025,10,20), prazo:d(2025,11,15), prog:0, updated: new Date().toISOString()},
+      {id:103,titulo:"Relatório PROLER — Q4", projeto:"PRJ-PROLER", responsavel:3, unidade:"Financeiro", estado:"concluido", inicio:d(2025,8,1), prazo:d(2025,9,15), prog:100, updated: new Date().toISOString()},
+      {id:104,titulo:"Contrato fornecedor — revisão", projeto:"PRJ-GERAL", responsavel:4, unidade:"Procurement", estado:"em_andamento", inicio:d(2025,9,25), prazo:d(2025,10,05), prog:45, updated: new Date().toISOString()}
+    ];
+
+    // Marcar atrasados automaticamente
+    function markDelays(){
+      const todayStr = new Date().toISOString().substring(0,10);
+      state.actividades.forEach(a=>{
+        if(a.estado!=="concluido" && a.prazo && a.prazo < todayStr){ a.estado = "atrasado" }
+      })
+    }
+
+    // ====== Util ======
+    const $ = sel => document.querySelector(sel);
+    function openModal(id){ const m = $('#'+id); m.style.display='flex' }
+    function closeModal(id){ const m = $('#'+id); m.style.display='none' }
+
+    function badge(estado){
+      const map = {
+        atrasado:['Atrasado','b-atrasado'],
+        em_andamento:['Em andamento','b-andamento'],
+        concluido:['Concluído','b-concluido'],
+        nao_iniciado:['Não iniciado','b-nao']
+      };
+      const [label, cls] = map[estado] || ['—','b-nao'];
+      return `<span class="badge ${cls}">${label}</span>`
+    }
+
+    function formatDate(s){ return s ? new Date(s).toLocaleDateString('pt-PT') : '' }
+
+    function currentPerm(){ return ROLES[state.roleActual] }
+
+    // ====== Render ======
+    function renderRoles(){
+      const roleSel = $('#role');
+      roleSel.innerHTML = Object.keys(ROLES).map(r=>`<option ${r===state.roleActual?'selected':''}>${r}</option>`).join('');
+      const rolesList = $('#roles-list');
+      rolesList.innerHTML = Object.entries(ROLES).map(([r,p])=>{
+        return `<div class="role"><div>${r}</div><div class="muted">${Object.entries(p).filter(([k,v])=>v).map(([k])=>k).join(', ')||'ver'}</div></div>`
+      }).join('');
+      const perfilSel = $('#f-perfil');
+      perfilSel.innerHTML = Object.keys(ROLES).map(r=>`<option>${r}</option>`).join('');
+    }
+
+    function renderFilters(){
+      const u = [...new Set(state.colaboradores.map(c=>c.unidade))].sort();
+      $('#f-unidade').innerHTML = '<option value="">Todas as unidades</option>' + u.map(x=>`<option>${x}</option>`).join('');
+      $('#f-resp').innerHTML = '<option value="">Todos os responsáveis</option>' + state.colaboradores.map(c=>`<option value="${c.id}">${c.nome}</option>`).join('');
+      $('#m-resp').innerHTML = state.colaboradores.map(c=>`<option value="${c.id}">${c.nome}</option>`).join('');
+    }
+
+    function applyPerms(){
+      const p = currentPerm();
+      $('#btn-new').disabled = !p.criar;
+      $('#btn-edit').disabled = !p.editar;
+      $('#btn-finish').disabled = !p.concluir;
+      $('#btn-delete').disabled = !p.eliminar;
+    }
+
+    function filtered(){
+      const q = $('#q').value.trim().toLowerCase();
+      const est = $('#f-estado').value;
+      const un = $('#f-unidade').value;
+      const r = $('#f-resp').value;
+      return state.actividades.filter(a=>{
+        const matchQ = !q || [a.titulo,a.projeto, respNome(a.responsavel), a.unidade].some(v=> (v||'').toLowerCase().includes(q));
+        const matchE = !est || a.estado===est || (est==='atrasado' && a.estado==='atrasado');
+        const matchU = !un || a.unidade===un;
+        const matchR = !r || String(a.responsavel)===String(r);
+        return matchQ && matchE && matchU && matchR;
+      })
+    }
+
+    function respNome(id){
+      const c = state.colaboradores.find(x=>x.id==id); return c? c.nome : '—';
+    }
+
+    function renderTable(){
+      markDelays();
+      const rows = $('#rows');
+      const data = filtered();
+      rows.innerHTML = data.map((a,i)=>{
+        const late = a.estado==='atrasado';
+        return `<tr data-id="${a.id}" onclick="selectRow(${a.id})" style="cursor:pointer">
+          <td>${i+1}</td>
+          <td>${a.titulo}</td>
+          <td>${a.projeto}</td>
+          <td>${respNome(a.responsavel)}</td>
+          <td>${a.unidade}</td>
+          <td>${badge(a.estado)}</td>
+          <td>${formatDate(a.inicio)}</td>
+          <td>${formatDate(a.prazo)}</td>
+          <td>${a.prog ?? 0}%</td>
+          <td class="muted">${new Date(a.updated).toLocaleString('pt-PT')}</td>
+        </tr>`
+      }).join('');
+      updateKPIs();
+      drawCharts();
+    }
+
+    function updateKPIs(){
+      const proj = new Set(state.actividades.map(a=>a.projeto));
+      $('#kpi-proj').textContent = proj.size;
+      $('#kpi-open').textContent = state.actividades.filter(a=>a.estado!=='concluido').length;
+      $('#kpi-late').textContent = state.actividades.filter(a=>a.estado==='atrasado').length;
+      $('#kpi-done').textContent = state.actividades.filter(a=>a.estado==='concluido').length;
+    }
+
+    function selectRow(id){ state.selected = id; document.querySelectorAll('#rows tr').forEach(tr=>{ tr.style.outline = (Number(tr.dataset.id)===id)?'2px solid var(--accent)':'none' }); }
+
+    // ====== CRUD ======
+    function nova(){
+      if(!currentPerm().criar) return;
+      $('#m-title').textContent='Nova Actividade';
+      $('#m-titulo').value=''; $('#m-projeto').value=''; $('#m-unidade').value='';
+      $('#m-estado').value='em_andamento'; $('#m-inicio').value=''; $('#m-prazo').value=''; $('#m-prog').value=0; $('#m-desc').value='';
+      $('#m-save').onclick = ()=>{ salvarNova() };
+      openModal('modal-act');
+    }
+
+    function salvarNova(){
+      const id = Math.max(0,...state.actividades.map(a=>a.id))+1;
+      const rec = readModal();
+      rec.id=id; rec.updated=new Date().toISOString();
+      state.actividades.unshift(rec); closeModal('modal-act'); renderTable();
+    }
+
+    function readModal(){
+      return {
+        titulo:$('#m-titulo').value.trim(),
+        projeto:$('#m-projeto').value.trim(),
+        responsavel:Number($('#m-resp').value),
+        unidade:$('#m-unidade').value.trim(),
+        estado:$('#m-estado').value,
+        inicio:$('#m-inicio').value,
+        prazo:$('#m-prazo').value,
+        prog:Number($('#m-prog').value)||0,
+        updated:new Date().toISOString()
+      }
+    }
+
+    function editar(){
+      if(!currentPerm().editar) return;
+      const a = state.actividades.find(x=>x.id===state.selected);
+      if(!a) return;
+      $('#m-title').textContent='Editar Actividade';
+      $('#m-titulo').value=a.titulo; $('#m-projeto').value=a.projeto; $('#m-resp').value=a.responsavel; $('#m-unidade').value=a.unidade;
+      $('#m-estado').value=a.estado==='atrasado'?'em_andamento':a.estado; // impedir set manual de atrasado
+      $('#m-inicio').value=a.inicio; $('#m-prazo').value=a.prazo; $('#m-prog').value=a.prog||0; $('#m-desc').value=a.desc||'';
+      $('#m-save').onclick = ()=>{ Object.assign(a, readModal()); a.updated=new Date().toISOString(); closeModal('modal-act'); renderTable(); }
+      openModal('modal-act');
+    }
+
+    function concluir(){
+      if(!currentPerm().concluir) return;
+      const a = state.actividades.find(x=>x.id===state.selected); if(!a) return;
+      a.estado='concluido'; a.prog=100; a.updated=new Date().toISOString(); renderTable();
+    }
+
+    function eliminar(){
+      if(!currentPerm().eliminar) return;
+      const idx = state.actividades.findIndex(x=>x.id===state.selected); if(idx<0) return;
+      state.actividades.splice(idx,1); state.selected=null; renderTable();
+    }
+
+    // ====== Export ======
+    function exportCSV(){
+      const headers = ['id','titulo','projeto','responsavel','unidade','estado','inicio','prazo','prog','updated'];
+      const lines = [headers.join(',')].concat(state.actividades.map(a=> headers.map(h=> JSON.stringify(a[h]??'')).join(',')));
+      const blob = new Blob([lines.join('\n')],{type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download='actividades.csv'; a.click(); URL.revokeObjectURL(url);
+    }
+
+    // ====== Charts ======
+    let chEstados, chPrazo;
+    function drawCharts(){
+      const ests = {
+        'Não iniciado': state.actividades.filter(a=>a.estado==='nao_iniciado').length,
+        'Em andamento': state.actividades.filter(a=>a.estado==='em_andamento').length,
+        'Atrasado': state.actividades.filter(a=>a.estado==='atrasado').length,
+        'Concluído': state.actividades.filter(a=>a.estado==='concluido').length,
+      };
+      const byDeadline = (()=>{
+        const today = new Date();
+        const in7 = new Date(today.getTime()+7*864e5);
+        const in30 = new Date(today.getTime()+30*864e5);
+        const soon = state.actividades.filter(a=> a.estado!=='concluido' && a.prazo && new Date(a.prazo) <= in7).length;
+        const month = state.actividades.filter(a=> a.estado!=='concluido' && a.prazo && new Date(a.prazo) > in7 && new Date(a.prazo) <= in30).length;
+        const later = state.actividades.filter(a=> a.estado!=='concluido' && a.prazo && new Date(a.prazo) > in30).length;
+        return { '≤7 dias':soon, '8–30 dias':month, '>30 dias':later };
+      })();
+
+      const estData = {labels:Object.keys(ests), datasets:[{label:'Por estado', data:Object.values(ests)}]}
+      const prazoData = {labels:Object.keys(byDeadline), datasets:[{label:'Prazos', data:Object.values(byDeadline)}]}
+
+      const cfgBar = (ctx,data)=>({type:'bar', data, options:{responsive:true, plugins:{legend:{display:false}}, scales:{x:{grid:{color:'#1f2a40'}}, y:{grid:{color:'#1f2a40'}, ticks:{precision:0}}}}});
+
+      if(chEstados){ chEstados.destroy() }
+      if(chPrazo){ chPrazo.destroy() }
+      chEstados = new Chart($('#chartEstados'), cfgBar($('#chartEstados'), estData));
+      chPrazo   = new Chart($('#chartPrazo'),   cfgBar($('#chartPrazo'), prazoData));
+    }
+
+    // ====== Simulador de tempo real ======
+    function realtimeTick(){
+      const p = Math.random();
+      if(p<.25 && state.actividades.length){ // 25%: avançar progresso em uma actividade em andamento
+        const cand = state.actividades.filter(a=>a.estado==='em_andamento');
+        if(cand.length){ const a = cand[Math.floor(Math.random()*cand.length)]; a.prog = Math.min(100, (a.prog||0) + Math.ceil(Math.random()*10)); if(a.prog===100){ a.estado='concluido' } a.updated=new Date().toISOString(); }
+      }
+      $('#ts').textContent = 'sync '+new Date().toLocaleTimeString('pt-PT');
+      $('#conn').textContent = '• online';
+    }
+
+    // ====== Colaboradores ======
+    function addUser(){
+      const nome=$('#f-nome').value.trim(); const email=$('#f-email').value.trim(); const unidade=$('#f-un').value.trim(); const perfil=$('#f-perfil').value;
+      if(!nome||!email||!unidade||!perfil) return;
+      const id = Math.max(0,...state.colaboradores.map(c=>c.id))+1;
+      state.colaboradores.push({id,nome,email,unidade,perfil});
+      renderFilters();
+      $('#f-nome').value=''; $('#f-email').value=''; $('#f-un').value='';
+    }
+
+    // ====== Events ======
+    function bind(){
+      $('#btn-new').onclick = nova;
+      $('#btn-edit').onclick = editar;
+      $('#btn-finish').onclick = concluir;
+      $('#btn-delete').onclick = eliminar;
+      $('#btn-export').onclick = exportCSV;
+
+      ['q','f-estado','f-unidade','f-resp'].forEach(id=> $('#'+id).addEventListener('input', renderTable));
+      $('#role').addEventListener('change', (e)=>{ state.roleActual = e.target.value; applyPerms(); })
+      $('#add-user').addEventListener('click', addUser)
+    }
+
+    // ====== Init ======
+    function init(){
+      renderRoles(); renderFilters(); applyPerms(); renderTable(); bind();
+      setInterval(realtimeTick, 4000);
+    }
+
+    init();
+  </script>
+</body>
+</html>
